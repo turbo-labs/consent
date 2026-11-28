@@ -60,6 +60,12 @@ export interface ConsentStore<K extends string = string> {
     subscribe(listener: () => void): () => void;
     /** Begin in the browser: listen for reopen events and look up the region. Safe to call again. */
     start(): void;
+    /**
+     * Undo start(): stop listening, and forget the region and any reopened
+     * banner, so the next start() looks them up afresh. The provider calls it
+     * on unmount. What the visitor stored, and what has run, are kept.
+     */
+    stop(): void;
     /** Save a choice (missing keys keep what is allowed now) and apply it. */
     save(choice: Partial<Choice<K>>): void;
     acceptAll(): void;

@@ -23,7 +23,7 @@ Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://co
 Installed straight from GitHub. The built files are committed, so there is no build step on install:
 
 ```bash
-npm install github:turbo-labs/consent#v0.2.0
+npm install github:turbo-labs/consent#v0.3.0
 ```
 
 The React parts need React 18 or newer. The core and `/gtm` have no dependencies.
@@ -131,7 +131,7 @@ Written with `Path=/`, `Max-Age`, `SameSite=Lax`, `Secure` on https, and `Domain
 
 `useConsent()` returns the state (`ready`, `decided`, `asking`, `gpc`, `choice`, `stored`, `locked`) plus `has`, `save`, `acceptAll`, `rejectAll`, `open`, `dismiss` and `markLoaded`.
 
-`<ConsentProvider store hold>`: while `hold` is true, the banner stays off screen, for a modal that should have the screen to itself. The choice is deferred, never skipped.
+`<ConsentProvider store hold>`: while `hold` is true, the banner stays off screen, for a modal that should have the screen to itself. The choice is deferred, never skipped. The provider starts the store when it mounts and stops it when it unmounts (`store.stop()`), forgetting the looked-up region and any reopened banner. What the visitor stored, and what has run, are kept.
 
 `<WhenConsented category>` renders its children only while the category is allowed, and records that they ran so that a withdrawal reloads the page.
 
@@ -147,7 +147,7 @@ Written with `Path=/`, `Max-Age`, `SameSite=Lax`, `Secure` on https, and `Domain
 | `labels` | | Accept all, Reject all, Customize, Save choices, Close, Necessary, the GPC note. |
 | `showNecessary` | `true` | The always-on row in the settings. |
 | `acceptAllInSettings` | `false` | Also offer Accept all in the settings. |
-| `components` | | Your own `Button` and `Switch`, given the same props as the built-in ones. Accept all and Reject all always get the same `variant`, so neither is the easier one to press. |
+| `components` | | Your own `Button` and `Switch`, given the same props as the built-in ones. Accept all and Reject all always get the same `variant`, so neither is the easier one to press. `action` (`accept`, `reject`, `save`, `settings`, `close`) says which button it is, for icons, test ids or styling two quiet buttons apart. |
 | `classNames` | | Classes for each part: `body`, `title`, `intro`, `categories`, `category`, `necessary`, `checkbox`, `text`, `label`, `description`, `note`, `actions`. Pair with `unstyled` to style with Tailwind utilities. |
 | `firstLayerOrder` | `["settings", "reject", "accept"]` | The order of the first screen's buttons. |
 | `render` | | Draw everything yourself from the `useConsent()` value. |

@@ -253,6 +253,35 @@ describe("withdrawing", () => {
   })
 })
 
+describe("stopping", () => {
+  it("forgets the region and a reopened banner, keeping the stored choice, and looks again on start", async () => {
+    const lookup = vi.fn(async () => "US")
+    const s = store({ region: { lookup } })
+    s.start()
+    await tick()
+    s.open()
+    expect(s.get()).toMatchObject({ required: false, asking: true })
+    s.stop()
+    expect(s.get()).toMatchObject({ ready: false, asking: false })
+    window.dispatchEvent(new Event("test:consent-open"))
+    expect(s.get().asking).toBe(false) // no longer listening
+
+    sessionStorage.setItem("test_region", "DE")
+    s.start()
+    expect(s.get()).toMatchObject({ ready: true, required: true, asking: true })
+  })
+
+  it("ignores a lookup that answers after the store was stopped", async () => {
+    let answer: (country: string) => void = () => {}
+    const s = store({ region: { lookup: () => new Promise((resolve) => (answer = resolve)) } })
+    s.start()
+    s.stop()
+    answer("US")
+    await tick()
+    expect(s.get().required).toBeNull()
+  })
+})
+
 describe("reopening", () => {
   it("opens through the window event a footer link dispatches, and closes unchanged", () => {
     const s = store()

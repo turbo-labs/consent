@@ -32,6 +32,11 @@ const DEFAULT_LABELS: BannerLabels = {
 
 export interface BannerButtonProps {
   /**
+   * Which button this is, for icons, test ids, or styling two quiet buttons
+   * apart. Style "accept" and "reject" alike: the guarantee lives in `variant`.
+   */
+  action: "accept" | "reject" | "save" | "settings" | "close"
+  /**
    * "choice" for Accept all, Reject all and Save choices — always the same
    * variant, so neither answer is the easier one to press. "quiet" for the
    * settings and close links.
@@ -121,10 +126,11 @@ const visuallyHidden: CSSProperties = {
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ")
 
-function DefaultButton({ variant, onClick, children, className }: BannerButtonProps) {
+function DefaultButton({ action, variant, onClick, children, className }: BannerButtonProps) {
   return (
     <button
       type="button"
+      data-consent-action={action}
       className={[`consent-button consent-button-${variant}`, className].filter(Boolean).join(" ")}
       onClick={onClick}
     >
@@ -173,12 +179,12 @@ function Choices({
   const [draft, setDraft] = useState<Choice>(consent.choice)
 
   const accept = (
-    <Button variant="choice" onClick={consent.acceptAll}>
+    <Button action="accept" variant="choice" onClick={consent.acceptAll}>
       {labels.acceptAll}
     </Button>
   )
   const reject = (
-    <Button variant="choice" onClick={consent.rejectAll}>
+    <Button action="reject" variant="choice" onClick={consent.rejectAll}>
       {labels.rejectAll}
     </Button>
   )
@@ -279,13 +285,13 @@ function Choices({
       <div className={cx("consent-actions", classNames.actions)}>
         {customizing ? (
           <>
-            <Button variant="choice" onClick={() => consent.save(draft)}>
+            <Button action="save" variant="choice" onClick={() => consent.save(draft)}>
               {labels.save}
             </Button>
             {reject}
             {acceptAllInSettings ? accept : null}
             {consent.decided ? (
-              <Button variant="quiet" onClick={consent.dismiss}>
+              <Button action="close" variant="quiet" onClick={consent.dismiss}>
                 {labels.close}
               </Button>
             ) : null}
@@ -297,7 +303,7 @@ function Choices({
             ) : action === "reject" ? (
               <Fragment key="reject">{reject}</Fragment>
             ) : (
-              <Button key="settings" variant="quiet" onClick={() => setCustomizing(true)}>
+              <Button key="settings" action="settings" variant="quiet" onClick={() => setCustomizing(true)}>
                 {labels.settings}
               </Button>
             ),

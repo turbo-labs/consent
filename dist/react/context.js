@@ -9,7 +9,10 @@ const ConsentContext = createContext(null);
  */
 export function ConsentProvider({ store, hold = false, children, }) {
     const state = useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
-    useEffect(() => store.start(), [store]);
+    useEffect(() => {
+        store.start();
+        return () => store.stop();
+    }, [store]);
     const value = useMemo(() => ({
         ...state,
         asking: state.asking && !hold,

@@ -77,6 +77,12 @@ export interface ConsentStore<K extends string = string> {
   subscribe(listener: () => void): () => void
   /** Begin in the browser: listen for reopen events and look up the region. Safe to call again. */
   start(): void
+  /**
+   * Undo start(): stop listening, and forget the region and any reopened
+   * banner, so the next start() looks them up afresh. The provider calls it
+   * on unmount. What the visitor stored, and what has run, are kept.
+   */
+  stop(): void
   /** Save a choice (missing keys keep what is allowed now) and apply it. */
   save(choice: Partial<Choice<K>>): void
   acceptAll(): void
@@ -112,6 +118,7 @@ export function defineConsent<const K extends string>(config: ConsentConfig<K>):
   const listeners = new Set<() => void>()
   const loaded = new Set<K>()
   let started = false
+  let session = 0
   let reopened = false
   /** Without `region` everyone is asked; with it, null until the lookup answers. */
   let required: boolean | null = config.region ? null : true
@@ -169,6 +176,11 @@ export function defineConsent<const K extends string>(config: ConsentConfig<K>):
     return cachedState
   }
 
+  function onOpen() {
+    reopened = true
+    notify()
+  }
+
   function notify() {
     for (const listener of [...listeners]) listener()
   }
@@ -185,9 +197,11 @@ export function defineConsent<const K extends string>(config: ConsentConfig<K>):
     } catch {
       // Storage blocked: look it up.
     }
+    const asked = session
     region
       .lookup()
       .then((country) => {
+        if (asked !== session) return
         try {
           window.sessionStorage.setItem(regionKey, country ?? "")
         } catch {
@@ -197,7 +211,7 @@ export function defineConsent<const K extends string>(config: ConsentConfig<K>):
       })
       .catch(() => {
         // Not cached, so the next page tries again; until then, ask.
-        required = true
+        if (asked === session) required = true
       })
       .finally(notify)
   }
@@ -281,11 +295,17 @@ export function defineConsent<const K extends string>(config: ConsentConfig<K>):
     start() {
       if (started || !isBrowser()) return
       started = true
-      window.addEventListener(openEvent, () => {
-        reopened = true
-        notify()
-      })
+      window.addEventListener(openEvent, onOpen)
       lookupRegion()
+      notify()
+    },
+    stop() {
+      if (!started) return
+      started = false
+      session += 1
+      window.removeEventListener(openEvent, onOpen)
+      reopened = false
+      if (config.region) required = null
       notify()
     },
     save,

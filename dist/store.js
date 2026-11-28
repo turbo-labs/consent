@@ -19,6 +19,7 @@ export function defineConsent(config) {
     const listeners = new Set();
     const loaded = new Set();
     let started = false;
+    let session = 0;
     let reopened = false;
     /** Without `region` everyone is asked; with it, null until the lookup answers. */
     let required = config.region ? null : true;
@@ -75,6 +76,10 @@ export function defineConsent(config) {
             : { ...serverState, gpc, required };
         return cachedState;
     }
+    function onOpen() {
+        reopened = true;
+        notify();
+    }
     function notify() {
         for (const listener of [...listeners])
             listener();
@@ -93,9 +98,12 @@ export function defineConsent(config) {
         catch {
             // Storage blocked: look it up.
         }
+        const asked = session;
         region
             .lookup()
             .then((country) => {
+            if (asked !== session)
+                return;
             try {
                 window.sessionStorage.setItem(regionKey, country ?? "");
             }
@@ -106,7 +114,8 @@ export function defineConsent(config) {
         })
             .catch(() => {
             // Not cached, so the next page tries again; until then, ask.
-            required = true;
+            if (asked === session)
+                required = true;
         })
             .finally(notify);
     }
@@ -197,11 +206,19 @@ export function defineConsent(config) {
             if (started || !isBrowser())
                 return;
             started = true;
-            window.addEventListener(openEvent, () => {
-                reopened = true;
-                notify();
-            });
+            window.addEventListener(openEvent, onOpen);
             lookupRegion();
+            notify();
+        },
+        stop() {
+            if (!started)
+                return;
+            started = false;
+            session += 1;
+            window.removeEventListener(openEvent, onOpen);
+            reopened = false;
+            if (config.region)
+                required = null;
             notify();
         },
         save,

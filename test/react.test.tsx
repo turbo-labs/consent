@@ -154,6 +154,17 @@ describe("the provider", () => {
     expect(dialog()).toBeTruthy()
   })
 
+  it("forgets a reopened banner when it unmounts", () => {
+    const s = store()
+    s.rejectAll()
+    const { unmount } = page(s)
+    act(() => s.open())
+    expect(dialog()).toBeTruthy()
+    unmount()
+    page(s)
+    expect(dialog()).toBeNull()
+  })
+
   it("draws nothing before the region is known", () => {
     page(store({ region: { lookup: () => new Promise(() => {}) } }))
     expect(dialog()).toBeNull()
@@ -184,8 +195,8 @@ describe("theming", () => {
   })
 
   it("uses the site's own Button and Switch", () => {
-    const Button = ({ variant, onClick, children }: BannerButtonProps) => (
-      <button type="button" data-variant={variant} onClick={onClick}>
+    const Button = ({ action, variant, onClick, children }: BannerButtonProps) => (
+      <button type="button" data-action={action} data-variant={variant} onClick={onClick}>
         {children}
       </button>
     )
@@ -201,6 +212,8 @@ describe("theming", () => {
     )
     page(store(), { components: { Button, Switch } })
     expect(screen.getByRole("button", { name: "Accept all" }).dataset.variant).toBe("choice")
+    expect(screen.getByRole("button", { name: "Accept all" }).dataset.action).toBe("accept")
+    expect(screen.getByRole("button", { name: "Customize" }).dataset.action).toBe("settings")
     expect(screen.getByRole("button", { name: "Reject all" }).dataset.variant).toBe("choice")
     expect(screen.getByRole("button", { name: "Customize" }).dataset.variant).toBe("quiet")
     fireEvent.click(screen.getByRole("button", { name: "Customize" }))

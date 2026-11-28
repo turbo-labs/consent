@@ -33,7 +33,10 @@ export function ConsentProvider<K extends string>({
   children?: ReactNode
 }) {
   const state = useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot)
-  useEffect(() => store.start(), [store])
+  useEffect(() => {
+    store.start()
+    return () => store.stop()
+  }, [store])
 
   const value = useMemo<Consent<K>>(
     () => ({

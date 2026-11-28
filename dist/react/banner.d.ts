@@ -13,6 +13,11 @@ export interface BannerLabels {
 }
 export interface BannerButtonProps {
     /**
+     * Which button this is, for icons, test ids, or styling two quiet buttons
+     * apart. Style "accept" and "reject" alike: the guarantee lives in `variant`.
+     */
+    action: "accept" | "reject" | "save" | "settings" | "close";
+    /**
      * "choice" for Accept all, Reject all and Save choices — always the same
      * variant, so neither answer is the easier one to press. "quiet" for the
      * settings and close links.

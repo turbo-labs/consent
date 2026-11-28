@@ -1,0 +1,74 @@
+{
+  "name": "@turbo-labs/consent",
+  "version": "0.1.0",
+  "description": "Cookie consent for your own sites: one tested record of what a visitor agreed to, region gating, Global Privacy Control, Google Consent Mode v2, and a React banner you theme to your site.",
+  "license": "MIT",
+  "author": "Turbo Labs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/turbo-labs/consent.git"
+  },
+  "homepage": "https://github.com/turbo-labs/consent#readme",
+  "bugs": "https://github.com/turbo-labs/consent/issues",
+  "keywords": [
+    "cookie-consent",
+    "consent",
+    "gdpr",
+    "ccpa",
+    "global-privacy-control",
+    "consent-mode",
+    "google-tag-manager",
+    "react"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./gtm": {
+      "types": "./dist/gtm.d.ts",
+      "default": "./dist/gtm.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

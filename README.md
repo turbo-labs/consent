@@ -1,0 +1,171 @@
+# consent
+
+Cookie consent for your own sites. One tested record of what a visitor agreed to, shared across your subdomains, with region gating, Global Privacy Control, Google Consent Mode v2 and a React banner you style to match each site.
+
+It is not a consent-management platform. There is no hosted dashboard, no server-side consent log and no IAB TCF string. It is the small piece of logic every site gets slightly wrong on its own, packaged once.
+
+Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://compliapi.com).
+
+## What it does
+
+- **Asks only who must be asked** (optional). With `region` set, visitors in the EEA, the UK and Switzerland are asked before anything optional runs. Everyone else starts with your defaults and can still change them. An unknown country, or a lookup that fails, counts as "ask".
+- **A stored choice always wins**, wherever the visitor is, and needs no country lookup.
+- **Global Privacy Control.** While the browser sends it, every category marked `saleOrShare` is off: on read, on save and in Consent Mode. The banner shows that switch locked, with the reason.
+- **Versioned.** Bump `version` and everyone is asked again.
+- **Withdrawal is honest.** The withdrawn categories' cookies and storage keys are deleted on the host, the shared domain and the registrable domain. If a script for that category already ran, the page reloads, since a loaded tag can't be unloaded.
+- **Consent Mode v2.** `default` with everything denied is pushed before the GTM container exists. `update` follows on load and after every change.
+- **Nothing flashes.** Until the stored choice or the region is known, nothing is allowed and the banner isn't drawn.
+- **Survives a refused cookie.** If the browser won't store the choice, it holds for the page view instead of asking again on every click.
+- **Keeps old cookies.** Legacy readers keep honouring a cookie written by your previous code, so moving to the package asks nobody again.
+
+## Install
+
+Installed straight from GitHub. The built files are committed, so there is no build step on install:
+
+```bash
+npm install github:turbo-labs/consent#v0.1.0
+```
+
+The React parts need React 18 or newer. The core and `/gtm` have no dependencies.
+
+## Use
+
+Write one config file per site and import it everywhere:
+
+```ts
+// lib/consent.ts
+import { defineConsent, legacy } from "@turbo-labs/consent"
+
+export const consent = defineConsent({
+  cookie: { name: "acme_consent", domain: ".acme.com" }, // Domain applies on acme.com and its subdomains only
+  version: 1,
+  eventPrefix: "acme", // window events: acme:consent-changed, acme:consent-open
+  categories: [
+    {
+      key: "analytics",
+      label: "Analytics",
+      description: "How the site is used.",
+      consentMode: ["analytics_storage"],
+      clear: { cookies: ["_ga", "_gid", "ph_"], localStorage: ["ph_"] },
+    },
+    {
+      key: "marketing",
+      label: "Marketing",
+      description: "Which campaigns bring people here.",
+      consentMode: ["ad_storage", "ad_user_data", "ad_personalization"],
+      saleOrShare: true,
+    },
+  ],
+  region: { lookup: () => fetch("/api/region").then((r) => r.json()).then((b) => b.country) },
+})
+```
+
+Mount the provider and banner once, high in the tree:
+
+```tsx
+"use client"
+import { ConsentBanner, ConsentProvider, WhenConsented } from "@turbo-labs/consent/react"
+import { consent } from "@/lib/consent"
+
+export function Consent({ children }: { children: React.ReactNode }) {
+  return (
+    <ConsentProvider store={consent}>
+      {children}
+      <WhenConsented category="analytics">
+        <ChatWidget />
+      </WhenConsented>
+      <ConsentBanner
+        title="Cookies"
+        intro={<>We use cookies for analytics. <a href="/privacy">Privacy policy</a></>}
+      />
+    </ConsentProvider>
+  )
+}
+```
+
+Load Google Tag Manager only with consent:
+
+```ts
+import { loadGtm } from "@turbo-labs/consent/gtm"
+loadGtm(consent, { id: process.env.NEXT_PUBLIC_GTM_ID, delayMs: 3500 })
+```
+
+Gate anything else with `consent.has("analytics")`, outside React too. Add a "Cookie settings" link that calls `consent.open()`.
+
+The country comes from your own route, read from the edge's geolocation header:
+
+```ts
+// app/api/region/route.ts
+import { countryFromHeaders } from "@turbo-labs/consent/server"
+export const GET = (request: Request) => Response.json({ country: countryFromHeaders(request.headers) })
+```
+
+`countryFromHeaders` reads Cloudflare's `cf-ipcountry` first, then Vercel's `x-vercel-ip-country`. On a Vercel site behind Cloudflare, Vercel's header describes Cloudflare's server, not the visitor.
+
+## Config
+
+| Field | | |
+|---|---|---|
+| `cookie.name` | required | Keep your existing cookie name when migrating. |
+| `cookie.domain` | | Shared parent domain. Applied only on that domain and its subdomains, so localhost and preview URLs stay host-only. |
+| `version` | required | Stored with the choice. A mismatch asks again. |
+| `maxAgeDays` | `180` | Ask again after this long. |
+| `eventPrefix` | required | Names the window events. |
+| `categories` | required | See below. "Necessary" is built in and always on. |
+| `region.lookup` | | Returns the visitor's ISO country, or null. Without `region`, everyone is asked. |
+| `region.countries` | `EEA_UK_CH` | Who must be asked. |
+| `region.cacheKey` | `<prefix>_region` | sessionStorage key caching the country for the tab. A failed lookup is not cached. |
+| `legacy` | | Readers for older cookie formats, tried after the current one. Built in: `legacy.shipstarV1`, `legacy.compliapiV0`, and the factories `legacy.flatBooleans()` and `legacy.compactFlags()`. |
+
+Each category: `key`, `label`, `description`, `consentMode` (signals it grants), `clear` (cookie and localStorage prefixes deleted on withdrawal), `saleOrShare` (forced off under GPC), and `defaultOn` (default `true`; only applies to visitors who are not asked).
+
+## The cookie
+
+```json
+{"v": 1, "c": {"analytics": 1, "marketing": 0}, "t": "2026-11-28T10:00:00.000Z"}
+```
+
+Written with `Path=/`, `Max-Age`, `SameSite=Lax`, `Secure` on https, and `Domain` when the host matches `cookie.domain`. A value that is unreadable, of another version, or missing a category counts as no choice. A legacy cookie is honoured as it is and rewritten in this format on the next save.
+
+## React
+
+`useConsent()` returns the state (`ready`, `decided`, `asking`, `gpc`, `choice`, `stored`, `locked`) plus `has`, `save`, `acceptAll`, `rejectAll`, `open`, `dismiss` and `markLoaded`.
+
+`<ConsentProvider store hold>`: while `hold` is true, the banner stays off screen, for a modal that should have the screen to itself. The choice is deferred, never skipped.
+
+`<WhenConsented category>` renders its children only while the category is allowed, and records that they ran so that a withdrawal reloads the page.
+
+`<ConsentBanner>`:
+
+| Prop | Default | |
+|---|---|---|
+| `title`, `intro` | | `intro` should link your privacy policy. |
+| `role` | `"dialog"` | Non-modal: no focus trap. Or `"region"`. |
+| `ariaLabel` | the title | |
+| `layout` | `"card"` | Bottom corner. Or `"bar"` across the bottom. |
+| `theme` | `"light"` | Default colours. Or `"dark"`. |
+| `labels` | | Accept all, Reject all, Customize, Save choices, Close, Necessary, the GPC note. |
+| `showNecessary` | `true` | The always-on row in the settings. |
+| `acceptAllInSettings` | `false` | Also offer Accept all in the settings. |
+| `components` | | Your own `Button` and `Switch`, given the same props as the built-in ones. Accept all and Reject all always get the same `variant`, so neither is the easier one to press. |
+| `render` | | Draw everything yourself from the `useConsent()` value. |
+| `className`, `style`, `unstyled` | | |
+
+### Styling
+
+Built-in rules have zero specificity (`:where()`), so plain CSS on your site overrides them. Set custom properties on `.consent` or any ancestor: `--consent-bg`, `--consent-fg`, `--consent-muted`, `--consent-border`, `--consent-accent`, `--consent-accent-fg`, `--consent-radius`, `--consent-shadow`, `--consent-font`, `--consent-z`, `--consent-max-width`.
+
+Tailwind 4 emits utilities inside a cascade layer, and layered rules lose to the component's unlayered ones whatever their specificity. Set the custom properties instead, pass your own components, or use `unstyled`. Classes: `consent`, `consent-body`, `consent-title`, `consent-intro`, `consent-categories`, `consent-category`, `consent-category-label`, `consent-category-description`, `consent-category-note`, `consent-actions`, `consent-button`, `consent-button-choice`, `consent-button-quiet`.
+
+## Develop
+
+```bash
+npm install
+npm test          # vitest + jsdom
+npm run typecheck
+npm run build     # commit dist/ with the change
+```
+
+## License
+
+MIT

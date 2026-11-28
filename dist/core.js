@@ -1,0 +1,201 @@
+/**
+ * The pure rules: who is asked, what a choice allows, how it is stored. No
+ * DOM access here, so every rule can be tested as a table.
+ */
+/** EU member states, the rest of the EEA, the United Kingdom and Switzerland (ISO 3166-1 alpha-2). */
+export const EEA_UK_CH = [
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
+    "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+    "IS", "LI", "NO",
+    "GB",
+    "CH",
+];
+/** The Google Consent Mode v2 signals. */
+export const CONSENT_MODE_SIGNALS = [
+    "analytics_storage",
+    "ad_storage",
+    "ad_user_data",
+    "ad_personalization",
+    "functionality_storage",
+    "personalization_storage",
+    "security_storage",
+];
+export function categoryKeys(categories) {
+    return categories.map((c) => c.key);
+}
+export function allOf(categories, on) {
+    return Object.fromEntries(categories.map((c) => [c.key, on]));
+}
+/** Whether a visitor from `country` must be asked first. An unknown or unusable country means yes. */
+export function requiresConsent(country, countries = EEA_UK_CH) {
+    const code = (country ?? "").trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code) || code === "XX")
+        return true;
+    return countries.includes(code);
+}
+/**
+ * What is allowed right now.
+ *
+ * - A stored choice always wins, wherever the visitor is.
+ * - With none: nothing where the visitor must be asked; each category's
+ *   `defaultOn` (default true) where they need not be.
+ * - Global Privacy Control turns every `saleOrShare` category off, over any
+ *   default and any stored choice.
+ */
+export function resolve(input) {
+    const { categories, stored, required, gpc } = input;
+    const choice = {};
+    const locked = [];
+    for (const c of categories) {
+        const base = stored ? stored[c.key] === true : !required && c.defaultOn !== false;
+        const forcedOff = gpc && c.saleOrShare === true;
+        if (forcedOff)
+            locked.push(c.key);
+        choice[c.key] = base && !forcedOff;
+    }
+    return { choice, decided: stored !== null || !required, locked };
+}
+/** The choice with every `saleOrShare` category off while GPC is on: what a save stores. */
+export function applyGpc(categories, choice, gpc) {
+    if (!gpc)
+        return choice;
+    const out = { ...choice };
+    for (const c of categories)
+        if (c.saleOrShare)
+            out[c.key] = false;
+    return out;
+}
+/** Categories on in `before` and off in `after`. */
+export function withdrawn(categories, before, after) {
+    return categories.filter((c) => before[c.key] && !after[c.key]).map((c) => c.key);
+}
+/** Consent Mode signals for a choice; everything but security denied without one. */
+export function consentModeSignals(categories, choice) {
+    const out = Object.fromEntries(CONSENT_MODE_SIGNALS.map((s) => [s, "denied"]));
+    out.security_storage = "granted";
+    if (!choice)
+        return out;
+    for (const c of categories) {
+        if (!choice[c.key])
+            continue;
+        for (const signal of c.consentMode ?? [])
+            out[signal] = "granted";
+    }
+    return out;
+}
+// --- the cookie -------------------------------------------------------------
+export function readCookie(cookieString, name) {
+    for (const part of cookieString.split(";")) {
+        const [key, ...rest] = part.trim().split("=");
+        if (key === name)
+            return rest.join("=");
+    }
+    return null;
+}
+/**
+ * The `Domain` attribute for a host: the configured domain on that domain and
+ * its subdomains, nothing (host-only) anywhere else — localhost, preview URLs.
+ */
+export function cookieDomainFor(hostname, domain) {
+    if (!domain)
+        return undefined;
+    const bare = domain.replace(/^\./, "");
+    return hostname === bare || hostname.endsWith(`.${bare}`) ? `.${bare}` : undefined;
+}
+/**
+ * Parse a raw cookie value: the current format first (`{"v","c","t"}` with
+ * this version and a 0/1 flag for every category), then each legacy reader.
+ * Anything else is no choice.
+ */
+export function parseCookieValue(raw, options) {
+    if (!raw)
+        return null;
+    let value;
+    try {
+        value = JSON.parse(decodeURIComponent(raw));
+    }
+    catch {
+        return null;
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        return null;
+    const keys = categoryKeys(options.categories);
+    const v = value;
+    if (v.v === options.version && v.c && typeof v.c === "object" && !Array.isArray(v.c)) {
+        const flags = v.c;
+        if (keys.every((k) => flags[k] === 0 || flags[k] === 1)) {
+            const choice = Object.fromEntries(keys.map((k) => [k, flags[k] === 1]));
+            return { choice, t: typeof v.t === "string" ? v.t : "" };
+        }
+        return null;
+    }
+    for (const reader of options.legacy ?? []) {
+        const read = reader(value);
+        if (!read)
+            continue;
+        if (!keys.every((k) => typeof read.choice[k] === "boolean"))
+            continue;
+        const choice = Object.fromEntries(keys.map((k) => [k, read.choice[k]]));
+        return { choice, t: read.t };
+    }
+    return null;
+}
+export function serializeCookieValue(stored, options) {
+    const c = Object.fromEntries(categoryKeys(options.categories).map((k) => [k, stored.choice[k] ? 1 : 0]));
+    return encodeURIComponent(JSON.stringify({ v: options.version, c, t: stored.t }));
+}
+/** The full `document.cookie` assignment for a choice. */
+export function cookieAssignment(input) {
+    const parts = [
+        `${input.name}=${input.value}`,
+        "Path=/",
+        `Max-Age=${Math.round(input.maxAgeDays * 24 * 60 * 60)}`,
+        "SameSite=Lax",
+    ];
+    if (input.secure)
+        parts.push("Secure");
+    const domain = cookieDomainFor(input.hostname, input.domain);
+    if (domain)
+        parts.push(`Domain=${domain}`);
+    return parts.join("; ");
+}
+// --- legacy formats ---------------------------------------------------------
+/**
+ * `{v, <key>: boolean, …, <tsField>: ms}` — one boolean per category at the
+ * top level. Every listed key must be a boolean, so a current-format cookie
+ * (whose flags sit under `c`) of another version is never misread as a refusal.
+ */
+function flatBooleans(options) {
+    const tsField = options.tsField ?? "ts";
+    return (value) => {
+        const v = value;
+        if (v.v !== options.version)
+            return null;
+        if (!options.keys.every((k) => typeof v[k] === "boolean"))
+            return null;
+        const choice = Object.fromEntries(options.keys.map((k) => [k, v[k] === true]));
+        const ts = v[tsField];
+        return { choice, t: typeof ts === "number" ? new Date(ts).toISOString() : "" };
+    };
+}
+/** `{<flag>: 0|1, …, <tsField>: ISO}` — short flag names mapped to category keys. */
+function compactFlags(options) {
+    const tsField = options.tsField ?? "t";
+    return (value) => {
+        const v = value;
+        const flags = Object.keys(options.map);
+        if (!flags.every((f) => v[f] === 0 || v[f] === 1))
+            return null;
+        const choice = Object.fromEntries(flags.map((f) => [options.map[f], v[f] === 1]));
+        const t = v[tsField];
+        return { choice, t: typeof t === "string" ? t : "" };
+    };
+}
+export const legacy = {
+    flatBooleans,
+    compactFlags,
+    /** shipstar.ai's `shipstar_consent` before this package. */
+    shipstarV1: flatBooleans({ version: 1, keys: ["analytics", "marketing", "functional"], tsField: "ts" }),
+    /** compliapi.com's `capi_consent` before this package. */
+    compliapiV0: compactFlags({ map: { a: "analytics", m: "advertising" }, tsField: "t" }),
+};

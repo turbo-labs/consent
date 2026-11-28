@@ -221,4 +221,28 @@ describe("theming", () => {
     fireEvent.click(screen.getByRole("button", { name: "No thanks" }))
     expect(stored()).toEqual({ analytics: 0, marketing: 0, functional: 0 })
   })
+
+  it("puts the site's classes on each part, and keeps the legend hidden when unstyled", () => {
+    page(store(), {
+      unstyled: true,
+      className: "site-card",
+      classNames: { title: "t", intro: "i", categories: "cats", category: "row", necessary: "nec", checkbox: "box", label: "lbl", description: "desc", actions: "acts" },
+    })
+    expect(dialog()!.className).toBe("consent site-card")
+    expect(screen.getByRole("heading").className).toBe("consent-title t")
+    fireEvent.click(screen.getByRole("button", { name: "Customize" }))
+    const necessary = screen.getByRole("checkbox", { name: /necessary/i })
+    expect(necessary.className).toBe("box")
+    expect(necessary.closest("label")!.className).toBe("consent-category row nec")
+    expect(screen.getByRole("checkbox", { name: /analytics/i }).closest("label")!.className).toBe("consent-category row")
+    expect(document.querySelector(".consent-category-description")!.className).toBe("consent-category-description desc")
+    expect(document.querySelector(".consent-actions")!.className).toBe("consent-actions acts")
+    expect((document.querySelector("legend") as HTMLElement).style.position).toBe("absolute")
+  })
+
+  it("orders the first screen's buttons as asked", () => {
+    page(store(), { firstLayerOrder: ["accept", "reject", "settings"] })
+    const names = screen.getAllByRole("button").map((b) => b.textContent)
+    expect(names).toEqual(["Accept all", "Reject all", "Customize"])
+  })
 })

@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
+import { Fragment, useId, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
 
 import type { Choice } from "../core.js"
 import { useConsent, type Consent } from "./context.js"
@@ -50,6 +50,28 @@ export interface BannerSwitchProps {
   "aria-describedby"?: string
 }
 
+/** Classes for each part, for sites that style with utility classes (pair with `unstyled`). */
+export interface BannerClassNames {
+  body: string
+  title: string
+  intro: string
+  categories: string
+  /** Every category row, the Necessary row included. */
+  category: string
+  /** Added to the Necessary row. */
+  necessary: string
+  /** The built-in checkbox. */
+  checkbox: string
+  text: string
+  label: string
+  description: string
+  /** The Global Privacy Control note under a locked category. */
+  note: string
+  actions: string
+}
+
+export type FirstLayerAction = "accept" | "reject" | "settings"
+
 export interface ConsentBannerProps {
   title: ReactNode
   /** The sentence or two above the buttons, with a link to the privacy policy. */
@@ -72,6 +94,10 @@ export interface ConsentBannerProps {
     Button?: ComponentType<BannerButtonProps>
     Switch?: ComponentType<BannerSwitchProps>
   }
+  /** Classes added to each part. */
+  classNames?: Partial<BannerClassNames>
+  /** The order of the first screen's buttons. Default settings, reject, accept. */
+  firstLayerOrder?: readonly FirstLayerAction[]
   /** Draw everything yourself; called while the banner should be on screen. */
   render?: (consent: Consent) => ReactNode
   className?: string
@@ -79,6 +105,21 @@ export interface ConsentBannerProps {
   /** Skip the built-in stylesheet and style the `consent-*` classes yourself. */
   unstyled?: boolean
 }
+
+// Inline, so the legend stays hidden for sites that pass `unstyled`.
+const visuallyHidden: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clip: "rect(0,0,0,0)",
+  whiteSpace: "nowrap",
+  border: 0,
+}
+
+const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ")
 
 function DefaultButton({ variant, onClick, children, className }: BannerButtonProps) {
   return (
@@ -116,6 +157,8 @@ function Choices({
   showNecessary = true,
   acceptAllInSettings = false,
   components,
+  classNames = {},
+  firstLayerOrder = ["settings", "reject", "accept"],
   className,
   style,
   unstyled = false,
@@ -146,36 +189,38 @@ function Choices({
       aria-modal={role === "dialog" ? false : undefined}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : titleId}
-      className={["consent", className].filter(Boolean).join(" ")}
+      className={cx("consent", className)}
       data-consent-layout={layout}
       data-consent-theme={theme}
       style={style}
     >
       {!unstyled && <style dangerouslySetInnerHTML={{ __html: css }} />}
-      <div className="consent-body">
-        <h2 id={titleId} className="consent-title">
+      <div className={cx("consent-body", classNames.body)}>
+        <h2 id={titleId} className={cx("consent-title", classNames.title)}>
           {title}
         </h2>
-        {intro ? <div className="consent-intro">{intro}</div> : null}
+        {intro ? <div className={cx("consent-intro", classNames.intro)}>{intro}</div> : null}
 
         {customizing ? (
-          <fieldset className="consent-categories">
-            <legend className="consent-sr">{labels.legend}</legend>
+          <fieldset className={cx("consent-categories", classNames.categories)}>
+            <legend className="consent-sr" style={visuallyHidden}>
+              {labels.legend}
+            </legend>
             {showNecessary ? (
               Switch ? (
-                <div className="consent-category">
-                  <div className="consent-category-text">
-                    <div className="consent-category-label">{labels.necessary}</div>
-                    <div className="consent-category-description">{labels.necessaryDescription}</div>
+                <div className={cx("consent-category", classNames.category, classNames.necessary)}>
+                  <div className={cx("consent-category-text", classNames.text)}>
+                    <div className={cx("consent-category-label", classNames.label)}>{labels.necessary}</div>
+                    <div className={cx("consent-category-description", classNames.description)}>{labels.necessaryDescription}</div>
                   </div>
                   <Switch checked disabled onCheckedChange={() => {}} aria-label={`${labels.necessary} (always on)`} />
                 </div>
               ) : (
-                <label className="consent-category">
-                  <input type="checkbox" checked disabled readOnly />
-                  <span className="consent-category-text">
-                    <span className="consent-category-label">{labels.necessary}</span>{" "}
-                    <span className="consent-category-description">{labels.necessaryDescription}</span>
+                <label className={cx("consent-category", classNames.category, classNames.necessary)}>
+                  <input type="checkbox" className={classNames.checkbox} checked disabled readOnly />
+                  <span className={cx("consent-category-text", classNames.text)}>
+                    <span className={cx("consent-category-label", classNames.label)}>{labels.necessary}</span>{" "}
+                    <span className={cx("consent-category-description", classNames.description)}>{labels.necessaryDescription}</span>
                   </span>
                 </label>
               )
@@ -185,15 +230,15 @@ function Choices({
               const checked = locked ? false : draft[c.key] === true
               const set = (on: boolean) => setDraft((d) => ({ ...d, [c.key]: on }))
               const note = locked ? (
-                <span id={gpcId} className="consent-category-note">
+                <span id={gpcId} className={cx("consent-category-note", classNames.note)}>
                   {labels.gpcNote}
                 </span>
               ) : null
               return Switch ? (
-                <div key={c.key} className="consent-category">
-                  <div className="consent-category-text">
-                    <div className="consent-category-label">{c.label}</div>
-                    {c.description ? <div className="consent-category-description">{c.description}</div> : null}
+                <div key={c.key} className={cx("consent-category", classNames.category)}>
+                  <div className={cx("consent-category-text", classNames.text)}>
+                    <div className={cx("consent-category-label", classNames.label)}>{c.label}</div>
+                    {c.description ? <div className={cx("consent-category-description", classNames.description)}>{c.description}</div> : null}
                     {note}
                   </div>
                   <Switch
@@ -205,20 +250,21 @@ function Choices({
                   />
                 </div>
               ) : (
-                <label key={c.key} className="consent-category">
+                <label key={c.key} className={cx("consent-category", classNames.category)}>
                   <input
                     type="checkbox"
+                    className={classNames.checkbox}
                     checked={checked}
                     disabled={locked}
                     aria-describedby={locked ? gpcId : undefined}
                     onChange={(event) => set(event.target.checked)}
                   />
-                  <span className="consent-category-text">
-                    <span className="consent-category-label">{c.label}</span>
+                  <span className={cx("consent-category-text", classNames.text)}>
+                    <span className={cx("consent-category-label", classNames.label)}>{c.label}</span>
                     {c.description ? (
                       <>
                         {" "}
-                        <span className="consent-category-description">{c.description}</span>
+                        <span className={cx("consent-category-description", classNames.description)}>{c.description}</span>
                       </>
                     ) : null}
                     {note}
@@ -230,7 +276,7 @@ function Choices({
         ) : null}
       </div>
 
-      <div className="consent-actions">
+      <div className={cx("consent-actions", classNames.actions)}>
         {customizing ? (
           <>
             <Button variant="choice" onClick={() => consent.save(draft)}>
@@ -245,13 +291,17 @@ function Choices({
             ) : null}
           </>
         ) : (
-          <>
-            <Button variant="quiet" onClick={() => setCustomizing(true)}>
-              {labels.settings}
-            </Button>
-            {reject}
-            {accept}
-          </>
+          firstLayerOrder.map((action) =>
+            action === "accept" ? (
+              <Fragment key="accept">{accept}</Fragment>
+            ) : action === "reject" ? (
+              <Fragment key="reject">{reject}</Fragment>
+            ) : (
+              <Button key="settings" variant="quiet" onClick={() => setCustomizing(true)}>
+                {labels.settings}
+              </Button>
+            ),
+          )
         )}
       </div>
     </section>

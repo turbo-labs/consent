@@ -23,7 +23,7 @@ Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://co
 Installed straight from GitHub. The built files are committed, so there is no build step on install:
 
 ```bash
-npm install github:turbo-labs/consent#v0.1.0
+npm install github:turbo-labs/consent#v0.2.0
 ```
 
 The React parts need React 18 or newer. The core and `/gtm` have no dependencies.
@@ -148,6 +148,8 @@ Written with `Path=/`, `Max-Age`, `SameSite=Lax`, `Secure` on https, and `Domain
 | `showNecessary` | `true` | The always-on row in the settings. |
 | `acceptAllInSettings` | `false` | Also offer Accept all in the settings. |
 | `components` | | Your own `Button` and `Switch`, given the same props as the built-in ones. Accept all and Reject all always get the same `variant`, so neither is the easier one to press. |
+| `classNames` | | Classes for each part: `body`, `title`, `intro`, `categories`, `category`, `necessary`, `checkbox`, `text`, `label`, `description`, `note`, `actions`. Pair with `unstyled` to style with Tailwind utilities. |
+| `firstLayerOrder` | `["settings", "reject", "accept"]` | The order of the first screen's buttons. |
 | `render` | | Draw everything yourself from the `useConsent()` value. |
 | `className`, `style`, `unstyled` | | |
 

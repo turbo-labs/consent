@@ -29,6 +29,26 @@ export interface BannerSwitchProps {
     "aria-label": string;
     "aria-describedby"?: string;
 }
+/** Classes for each part, for sites that style with utility classes (pair with `unstyled`). */
+export interface BannerClassNames {
+    body: string;
+    title: string;
+    intro: string;
+    categories: string;
+    /** Every category row, the Necessary row included. */
+    category: string;
+    /** Added to the Necessary row. */
+    necessary: string;
+    /** The built-in checkbox. */
+    checkbox: string;
+    text: string;
+    label: string;
+    description: string;
+    /** The Global Privacy Control note under a locked category. */
+    note: string;
+    actions: string;
+}
+export type FirstLayerAction = "accept" | "reject" | "settings";
 export interface ConsentBannerProps {
     title: ReactNode;
     /** The sentence or two above the buttons, with a link to the privacy policy. */
@@ -51,6 +71,10 @@ export interface ConsentBannerProps {
         Button?: ComponentType<BannerButtonProps>;
         Switch?: ComponentType<BannerSwitchProps>;
     };
+    /** Classes added to each part. */
+    classNames?: Partial<BannerClassNames>;
+    /** The order of the first screen's buttons. Default settings, reject, accept. */
+    firstLayerOrder?: readonly FirstLayerAction[];
     /** Draw everything yourself; called while the banner should be on screen. */
     render?: (consent: Consent) => ReactNode;
     className?: string;

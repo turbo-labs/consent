@@ -1,6 +1,6 @@
 {
   "name": "@turbo-labs/consent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cookie consent for your own sites: one tested record of what a visitor agreed to, region gating, Global Privacy Control, Google Consent Mode v2, and a React banner you theme to your site.",
   "license": "MIT",
   "author": "Turbo Labs",

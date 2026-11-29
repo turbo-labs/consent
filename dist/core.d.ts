@@ -106,6 +106,36 @@ export declare function cookieAssignment(input: {
     secure: boolean;
     domain?: string;
 }): string;
+/** A choice to seed: everything on, everything off, or these keys on (the rest off). */
+export type SeedChoice<K extends string = string> = "accept-all" | "reject-all" | Partial<Choice<K>>;
+/** What `consentCookie` needs: a store, or its config. */
+type CookieSource<K extends string> = {
+    config: {
+        cookie: {
+            name: string;
+        };
+        version: number;
+        categories: readonly Category<K>[];
+    };
+} | {
+    cookie: {
+        name: string;
+    };
+    version: number;
+    categories: readonly Category<K>[];
+};
+/**
+ * A stored choice as a cookie name and value, for browsers driven by scripts:
+ * screenshot jobs, OG-image capture, end-to-end tests. Their country is
+ * usually unknown, so without a stored choice every page opens with the
+ * banner. Add a `url` (or `domain` and `path`) and hand it to Playwright's
+ * `context.addCookies`. Keys left out of a partial choice are off; Global
+ * Privacy Control is not applied (the store applies it when it reads).
+ */
+export declare function consentCookie<K extends string>(source: CookieSource<K>, choice: SeedChoice<K>, t?: string): {
+    name: string;
+    value: string;
+};
 /**
  * `{v, <key>: boolean, …, <tsField>: ms}` — one boolean per category at the
  * top level. Every listed key must be a boolean, so a current-format cookie

@@ -2,6 +2,7 @@ export {
   allOf,
   applyGpc,
   categoryKeys,
+  consentCookie,
   consentModeSignals,
   cookieAssignment,
   cookieDomainFor,
@@ -15,6 +16,6 @@ export {
   serializeCookieValue,
   withdrawn,
 } from "./core.js"
-export type { Category, Choice, ConsentModeSignal, LegacyReader, Resolved, Stored } from "./core.js"
+export type { Category, Choice, ConsentModeSignal, LegacyReader, Resolved, SeedChoice, Stored } from "./core.js"
 export { defineConsent } from "./store.js"
 export type { ConsentConfig, ConsentState, ConsentStore } from "./store.js"

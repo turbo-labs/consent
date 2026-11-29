@@ -23,10 +23,10 @@ Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://co
 Installed straight from GitHub. The built files are committed, so there is no build step on install:
 
 ```bash
-npm install github:turbo-labs/consent#v0.3.1
+npm install github:turbo-labs/consent#v0.4.0
 ```
 
-The React parts need React 18 or newer. The core and `/gtm` have no dependencies.
+The React parts need React 18 or newer. The core, `/gtm` and `/posthog` have no dependencies (`/posthog` takes your own posthog-js client).
 
 ## Use
 
@@ -90,6 +90,21 @@ import { loadGtm } from "@turbo-labs/consent/gtm"
 loadGtm(consent, { id: process.env.NEXT_PUBLIC_GTM_ID, delayMs: 3500 })
 ```
 
+Start PostHog only with consent. Pass your own client, so its version and options stay yours; `onStart` runs whenever capture starts, which is where to identify a signed-in user (an `identify` made before consent is dropped):
+
+```ts
+import posthog from "posthog-js"
+import { loadPostHog } from "@turbo-labs/consent/posthog"
+loadPostHog(consent, {
+  client: posthog,
+  token: process.env.NEXT_PUBLIC_POSTHOG_TOKEN,
+  options: { api_host: "https://us.i.posthog.com", capture_exceptions: true },
+  onStart: (ph) => user && ph.identify(user.id),
+})
+```
+
+Nothing is initialised without consent. A withdrawal opts out and resets the identity at once, and the page reloads because PostHog ran. A client initialised elsewhere is opted out while consent is missing.
+
 Gate anything else with `consent.has("analytics")`, outside React too. Add a "Cookie settings" link that calls `consent.open()`.
 
 The country comes from your own route, read from the edge's geolocation header:
@@ -126,6 +141,21 @@ Each category: `key`, `label`, `description`, `consentMode` (signals it grants),
 ```
 
 Written with `Path=/`, `Max-Age`, `SameSite=Lax`, `Secure` on https, and `Domain` when the host matches `cookie.domain`. A value that is unreadable, of another version, or missing a category counts as no choice. A legacy cookie is honoured as it is and rewritten in this format on the next save.
+
+### In test and screenshot browsers
+
+Scripted browsers (end-to-end tests, screenshot and OG-image jobs) usually have no known country, so every page opens with the banner. Seed a stored choice first:
+
+```ts
+import { consentCookie } from "@turbo-labs/consent"
+await context.addCookies([{ ...consentCookie(consent, "reject-all"), url: "http://localhost:3000" }])
+```
+
+The choice is `"accept-all"`, `"reject-all"` or a partial choice (keys left out are off). It takes the store or just `{ cookie: { name }, version, categories }`.
+
+## Set it up with an agent
+
+[`skills/setup-consent/SKILL.md`](skills/setup-consent/SKILL.md) walks a coding agent through the whole integration: finding every tracker, choosing categories, the region route, the banner in the site's own look, gating, scripted browsers, the privacy policy and verification. It ships in the package, so in a project that installed it the agent can read `node_modules/@turbo-labs/consent/skills/setup-consent/SKILL.md`. To install it as a Claude Code skill, copy that folder into the project's `.claude/skills/`.
 
 ## React
 

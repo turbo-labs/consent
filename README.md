@@ -23,7 +23,7 @@ Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://co
 Installed straight from GitHub. The built files are committed, so there is no build step on install:
 
 ```bash
-npm install github:turbo-labs/consent#v0.3.0
+npm install github:turbo-labs/consent#v0.3.1
 ```
 
 The React parts need React 18 or newer. The core and `/gtm` have no dependencies.

@@ -1,8 +1,15 @@
 // Zero specificity (:where), so unlayered host CSS wins. Tailwind 4 utilities
 // live in a cascade layer and lose to these unlayered rules whatever their
 // specificity, so restyle through the custom properties, or pass `unstyled`.
+//
+// The font is set with longhands, never the `font:` shorthand. --consent-font
+// defaults to `inherit`, which makes the custom property take the ancestor's
+// value: usually none, so var() is invalid at computed-value time. Inside the
+// shorthand that voids the whole declaration and the size and line height
+// fall back to the page's; as `font-family` alone it falls back to the
+// inherited family, which is what "inherit" means here.
 export const css = `
-:where(.consent){--consent-bg:#fff;--consent-fg:#111827;--consent-muted:#4b5563;--consent-border:rgb(17 24 39/.12);--consent-accent:#111827;--consent-accent-fg:#fff;--consent-radius:12px;--consent-shadow:0 8px 24px rgb(17 24 39/.12);--consent-font:inherit;--consent-z:60;--consent-max-width:28rem;position:fixed;z-index:var(--consent-z);box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--consent-bg);color:var(--consent-fg);font:14px/1.5 var(--consent-font);border:1px solid var(--consent-border);box-shadow:var(--consent-shadow)}
+:where(.consent){--consent-bg:#fff;--consent-fg:#111827;--consent-muted:#4b5563;--consent-border:rgb(17 24 39/.12);--consent-accent:#111827;--consent-accent-fg:#fff;--consent-radius:12px;--consent-shadow:0 8px 24px rgb(17 24 39/.12);--consent-font:inherit;--consent-z:60;--consent-max-width:28rem;position:fixed;z-index:var(--consent-z);box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--consent-bg);color:var(--consent-fg);font-family:var(--consent-font);font-size:14px;font-style:normal;font-weight:400;line-height:1.5;border:1px solid var(--consent-border);box-shadow:var(--consent-shadow)}
 :where(.consent[data-consent-theme="dark"]){--consent-bg:#171a21;--consent-fg:#e8eaed;--consent-muted:#9aa7b6;--consent-border:rgb(200 210 230/.12);--consent-accent:#e8eaed;--consent-accent-fg:#111318;--consent-shadow:0 8px 24px rgb(0 0 0/.4)}
 :where(.consent[data-consent-layout="card"]){left:16px;right:16px;bottom:16px;border-radius:var(--consent-radius)}
 @media (min-width:640px){:where(.consent[data-consent-layout="card"]){right:auto;left:24px;bottom:24px;max-width:var(--consent-max-width)}}

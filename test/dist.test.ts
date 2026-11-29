@@ -8,10 +8,12 @@ describe("dist", () => {
   it("exports the API from each entry point", async () => {
     const core = await import("../dist/index.js")
     const gtm = await import("../dist/gtm.js")
+    const posthog = await import("../dist/posthog.js")
     const server = await import("../dist/server.js")
     const react = await import("../dist/react/index.js")
-    expect(Object.keys(core)).toEqual(expect.arrayContaining(["defineConsent", "legacy", "resolve", "EEA_UK_CH"]))
+    expect(Object.keys(core)).toEqual(expect.arrayContaining(["defineConsent", "legacy", "resolve", "EEA_UK_CH", "consentCookie"]))
     expect(Object.keys(gtm)).toEqual(expect.arrayContaining(["loadGtm", "pushConsentMode", "gtag"]))
+    expect(Object.keys(posthog)).toEqual(["loadPostHog"])
     expect(Object.keys(server)).toEqual(["countryFromHeaders"])
     expect(Object.keys(react)).toEqual(expect.arrayContaining(["ConsentProvider", "ConsentBanner", "useConsent", "WhenConsented"]))
   })

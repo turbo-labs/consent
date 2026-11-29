@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  consentCookie,
   consentModeSignals,
   cookieAssignment,
   cookieDomainFor,
@@ -11,7 +12,7 @@ import {
   serializeCookieValue,
   withdrawn,
 } from "../src/index.js"
-import { CATEGORIES } from "./helpers.js"
+import { CATEGORIES, store } from "./helpers.js"
 
 const ON = { analytics: true, marketing: true, functional: true }
 const OFF = { analytics: false, marketing: false, functional: false }
@@ -174,5 +175,26 @@ describe("legacy readers", () => {
   it("are ignored when they lack a category the site now has", () => {
     const raw = encodeURIComponent(JSON.stringify({ a: 1, m: 1, t: "" }))
     expect(parseCookieValue(raw, { version: 1, categories: CATEGORIES, legacy: [legacy.compliapiV0] })).toBeNull()
+  })
+})
+
+describe("consentCookie", () => {
+  const config = { cookie: { name: "test_consent" }, version: 3, categories: CATEGORIES }
+  const read = (value: string) => parseCookieValue(value, { version: 3, categories: CATEGORIES })
+
+  it("seeds a choice the store reads back", () => {
+    const cookie = consentCookie(config, "reject-all", "2026-11-28T10:00:00.000Z")
+    expect(cookie.name).toBe("test_consent")
+    expect(read(cookie.value)).toEqual({ choice: OFF, t: "2026-11-28T10:00:00.000Z" })
+    expect(read(consentCookie(config, "accept-all").value)?.choice).toEqual(ON)
+  })
+
+  it("turns off every key a partial choice leaves out", () => {
+    expect(read(consentCookie(config, { analytics: true }).value)?.choice).toEqual(ANALYTICS)
+  })
+
+  it("takes a store as well as its config", () => {
+    const s = store({ version: 3 })
+    expect(consentCookie(s, "accept-all", "x")).toEqual(consentCookie(config, "accept-all", "x"))
   })
 })

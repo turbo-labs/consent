@@ -159,6 +159,26 @@ export function cookieAssignment(input) {
         parts.push(`Domain=${domain}`);
     return parts.join("; ");
 }
+/**
+ * A stored choice as a cookie name and value, for browsers driven by scripts:
+ * screenshot jobs, OG-image capture, end-to-end tests. Their country is
+ * usually unknown, so without a stored choice every page opens with the
+ * banner. Add a `url` (or `domain` and `path`) and hand it to Playwright's
+ * `context.addCookies`. Keys left out of a partial choice are off; Global
+ * Privacy Control is not applied (the store applies it when it reads).
+ */
+export function consentCookie(source, choice, t = new Date().toISOString()) {
+    const config = "config" in source ? source.config : source;
+    const resolved = choice === "accept-all"
+        ? allOf(config.categories, true)
+        : choice === "reject-all"
+            ? allOf(config.categories, false)
+            : { ...allOf(config.categories, false), ...choice };
+    return {
+        name: config.cookie.name,
+        value: serializeCookieValue({ choice: resolved, t }, { version: config.version, categories: config.categories }),
+    };
+}
 // --- legacy formats ---------------------------------------------------------
 /**
  * `{v, <key>: boolean, …, <tsField>: ms}` — one boolean per category at the

@@ -23,7 +23,7 @@ Extracted from [shipstar.ai](https://shipstar.ai) and [compliapi.com](https://co
 Installed straight from GitHub. The built files are committed, so there is no build step on install:
 
 ```bash
-npm install github:turbo-labs/consent#v0.4.0
+npm install github:turbo-labs/consent#v0.5.0
 ```
 
 The React parts need React 18 or newer. The core, `/gtm` and `/posthog` have no dependencies (`/posthog` takes your own posthog-js client).
@@ -104,6 +104,25 @@ loadPostHog(consent, {
 ```
 
 Nothing is initialised without consent. A withdrawal opts out and resets the identity at once, and the page reloads because PostHog ran. A client initialised elsewhere is opted out while consent is missing.
+
+Consent covers whether PostHog runs, not what it sends: posthog-js records the full page URL, so a reset token, an OAuth code or a search term in a query string ends up in your analytics. `scrub` makes query strings an allow-list:
+
+```ts
+loadPostHog(consent, {
+  client: posthog,
+  token: process.env.NEXT_PUBLIC_POSTHOG_TOKEN,
+  options: { api_host: "https://us.i.posthog.com" },
+  scrub: {
+    allowParams: ["plan", "src"], // kept besides utm_*; everything else is dropped
+    redactPaths: ["/s/:token"], // /s/abc123 is recorded as /s/[token]
+  },
+})
+```
+
+- `utm_*` is always kept. List only low-cardinality labels in `allowParams` (exact names, or a prefix such as `"ref_*"`), never anything a visitor typed. A parameter the app gains later stays private until it is listed.
+- It reaches URLs at any depth of the event (`$web_vitals` nests copies of the page URL; `$set`, `$set_once`, referrers and link targets in `$elements_chain` are covered too), URLs quoted inside text such as exception messages, and the request URLs session replay records. `#fragments` are dropped unless `keepHash` is set.
+- It is installed as `before_send` and `session_recording.maskCapturedNetworkRequestFn`, after your own if you pass any. For a client you initialise yourself, use `withUrlScrubbing(options, scrub)`; for anything that is not PostHog, `createUrlScrubber(scrub)` gives `url`, `path`, `text` and `event` functions.
+- Not covered: posthog-js stores ad-click ids (`gclid`, `fbclid`, …) as properties of their own (see its `custom_campaign_params` and property deny-list options), and text shown on the page is a matter for autocapture and replay masking (the `ph-no-capture` class on any element that echoes what a visitor typed).
 
 Gate anything else with `consent.has("analytics")`, outside React too. Add a "Cookie settings" link that calls `consent.open()`.
 

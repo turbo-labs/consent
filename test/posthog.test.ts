@@ -107,3 +107,77 @@ describe("loadPostHog", () => {
     expect(client.calls).toEqual([])
   })
 })
+
+describe("loadPostHog scrub", () => {
+  type Init = { before_send: (e: unknown) => unknown; session_recording: { maskCapturedNetworkRequestFn: (r: unknown) => unknown; maskAllInputs?: boolean }; api_host?: string }
+  const initOptions = (client: PostHogClient) => vi.mocked(client.init).mock.calls[0]![1] as Init
+
+  it("passes options through untouched when scrub is not set", () => {
+    const s = store()
+    s.save({ analytics: true })
+    const client = fakeClient()
+    const options = { api_host: "https://ph.example.com" }
+    loadPostHog(s, { client, token: "phc_1", options })
+    expect(vi.mocked(client.init).mock.calls[0]![1]).toBe(options)
+  })
+
+  it("installs the scrubber as before_send and on replay's recorded requests", () => {
+    const s = store()
+    s.save({ analytics: true })
+    const client = fakeClient()
+    loadPostHog(s, {
+      client,
+      token: "phc_1",
+      options: { api_host: "https://ph.example.com", session_recording: { maskAllInputs: true } },
+      scrub: { allowParams: ["plan"], redactPaths: ["/s/:token"] },
+    })
+    const init = initOptions(client)
+    expect(init.api_host).toBe("https://ph.example.com")
+    expect(init.session_recording.maskAllInputs).toBe(true)
+    expect(init.before_send({ properties: { $current_url: "https://a.example/s/tok?q=1&plan=solo", $web_vitals_LCP_event: { $current_url: "https://a.example/?q=1" } } })).toEqual({
+      properties: { $current_url: "https://a.example/s/[token]?plan=solo", $web_vitals_LCP_event: { $current_url: "https://a.example/" } },
+    })
+    expect(init.session_recording.maskCapturedNetworkRequestFn({ name: "https://api.example/search?q=typed", method: "GET" })).toEqual({
+      name: "https://api.example/search",
+      method: "GET",
+    })
+  })
+
+  it("runs your own hooks first, and respects an event or request they drop", () => {
+    const s = store()
+    s.save({ analytics: true })
+    const client = fakeClient()
+    const seen: unknown[] = []
+    loadPostHog(s, {
+      client,
+      token: "phc_1",
+      options: {
+        before_send: [
+          (e: { event: string; properties: { $current_url: string } }) => (seen.push(e.properties.$current_url), e),
+          (e: { event: string }) => (e.event === "drop" ? null : e),
+        ],
+        session_recording: { maskCapturedNetworkRequestFn: (r: { name: string }) => (r.name.includes("skip") ? null : r) },
+      },
+      scrub: {},
+    })
+    const init = initOptions(client)
+    expect(init.before_send({ event: "keep", properties: { $current_url: "/x?q=1" } })).toEqual({ event: "keep", properties: { $current_url: "/x" } })
+    expect(seen).toEqual(["/x?q=1"])
+    expect(init.before_send({ event: "drop", properties: { $current_url: "/x?q=1" } })).toBeNull()
+    expect(init.session_recording.maskCapturedNetworkRequestFn({ name: "https://a.example/skip?q=1" })).toBeNull()
+    expect(init.session_recording.maskCapturedNetworkRequestFn({ name: "https://a.example/ok?q=1" })).toEqual({ name: "https://a.example/ok" })
+  })
+
+  it("configures a client initialised elsewhere before opting it back in", () => {
+    const s = store()
+    s.save({ analytics: true })
+    const client = fakeClient(true)
+    const set_config = vi.fn((config: Init) => {
+      client.calls.push("set_config")
+      expect(config.before_send({ properties: { $current_url: "/x?q=1" } })).toEqual({ properties: { $current_url: "/x" } })
+    })
+    client.set_config = set_config
+    loadPostHog(s, { client, token: "phc_1", scrub: {} })
+    expect(client.calls).toEqual(["set_config", "opt_in"])
+  })
+})
